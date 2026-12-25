@@ -10,7 +10,6 @@ import {
   setPersonActive,
   type FormState,
 } from "@/lib/actions";
-import { choosePlan } from "@/lib/plan-actions";
 import type { Invite, Person, Plan } from "@/lib/api";
 import { day, daysUntil, money, ROLES, whatsappUrl } from "@/lib/format";
 
@@ -129,131 +128,176 @@ export function PendingInvites({ invites }: { invites: Invite[] }) {
   );
 }
 
-export function PeopleList(props: { people: Person[]; plans: Plan[]; ownId: string }) {
-  const { people, plans, ownId } = props;
+const RENEW_DAYS = 7;
+const isStudent = (p: Person) => p.role === "student" && p.active;
+const hasPlan = (p: Person) => Boolean(p.ends_on && daysUntil(p.ends_on) >= 0 && !p.trial);
+const FILTERS: Record<string, [string, (p: Person) => boolean]> = {
+  alunos: ["Todos os alunos", isStudent],
+  treinando: ["Com plano", (p) => isStudent(p) && hasPlan(p)],
+  "sem-plano": ["Sem plano", (p) => isStudent(p) && !hasPlan(p)],
+  devendo: ["Pagamento em aberto", (p) => isStudent(p) && p.owed_cents > 0],
+  renovar: [
+    "Para renovar",
+    (p) => isStudent(p) && hasPlan(p) && daysUntil(p.ends_on!) <= RENEW_DAYS,
+  ],
+  desativados: ["Desativados", (p) => p.role === "student" && !p.active],
+  equipe: ["Equipe", (p) => p.role !== "student"],
+};
+
+/** "José" também aparece ao buscar "jose". */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+export function PeopleList(props: { people: Person[]; ownId: string; filter?: string }) {
+  const { people, ownId } = props;
   const [search, setSearch] = useState("");
-  const term = search.trim().toLowerCase();
-  const found = people.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(term));
+  const [filter, setFilter] = useState(
+    props.filter && Object.hasOwn(FILTERS, props.filter) ? props.filter : "alunos",
+  );
+  const term = plain(search.trim());
+  const found = people
+    .filter(FILTERS[filter][1])
+    .filter((p) => plain(`${p.name} ${p.email}`).includes(term));
   return (
-    <section>
-      <h2 className="titulo mb-4 text-4xl">Com acesso</h2>
+    <section aria-label="Pessoas com cadastro">
       <Field
         label="Buscar por nome ou e-mail"
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      {found.length === 0 && <p className="mt-6 text-poeira">Ninguém encontrado com essa busca.</p>}
-      <ul className="mt-3">
-        {found.map((person) => (
-          <PersonRow key={person.id} person={person} plans={plans} own={person.id === ownId} />
+      <div role="group" aria-label="Filtrar" className="mt-4 flex flex-wrap gap-2">
+        {Object.entries(FILTERS).map(([key, [label, test]]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === filter}
+            onClick={() => setFilter(key)}
+            className={`botao-claro ${key === filter ? "border-neon bg-neon text-carvao" : ""}`}
+          >
+            {label} <span className="ml-2 font-normal">{people.filter(test).length}</span>
+          </button>
         ))}
+      </div>
+      {found.length === 0 && <p className="mt-6 text-poeira">Ninguém encontrado.</p>}
+      <ul className="mt-4 border-t border-linha">
+        {found.map((person) =>
+          person.role === "student" ? (
+            <StudentRow key={person.id} person={person} />
+          ) : (
+            <li key={person.id} className="border-b border-linha py-4">
+              <Identity
+                name={person.id === ownId ? `${person.name} (você)` : person.name}
+                detail={`${ROLES[person.role]} · ${person.email}`}
+                muted={!person.active}
+              />
+              {person.id !== ownId && (
+                <details className="mt-2">
+                  <summary className="py-2 font-semibold text-poeira hover:text-giz">
+                    Acesso
+                  </summary>
+                  <AccessActions id={person.id} name={person.name} active={person.active} />
+                </details>
+              )}
+            </li>
+          ),
+        )}
       </ul>
     </section>
   );
 }
 
-function PersonRow(props: { person: Person; plans: Plan[]; own: boolean }) {
-  const { person, plans, own } = props;
-  const needsPlan =
-    person.role === "student" &&
-    person.active &&
-    (person.trial || !person.ends_on || daysUntil(person.ends_on) < 0);
+/** A linha inteira abre a ficha, onde ficam plano, pagamento e acesso. */
+function StudentRow({ person }: { person: Person }) {
+  const planned = hasPlan(person);
+  return (
+    <li className="relative flex min-h-20 items-center justify-between gap-4 border-b border-linha px-2 py-3 focus-within:bg-borracha hover:bg-borracha">
+      <span className="min-w-0">
+        <Link
+          href={`/admin/pessoas/${person.id}`}
+          className={`text-lg font-semibold outline-none after:absolute after:inset-0 ${person.active ? "" : "text-poeira"}`}
+        >
+          {person.name}
+        </Link>
+        <span className="block truncate text-poeira">{person.email}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className={`block font-semibold ${planned ? "" : "text-poeira"}`}>
+          {planned || person.trial ? person.plan_name : "Sem plano"}
+        </span>
+        {person.owed_cents > 0 && person.active ? (
+          <span className="text-alerta">Deve {money(person.owed_cents)}</span>
+        ) : (
+          person.ends_on && (
+            <span className="text-poeira">
+              {daysUntil(person.ends_on) < 0 ? "Venceu" : "Até"} {day(person.ends_on)}
+            </span>
+          )
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Link de nova senha e bloqueio do acesso. */
+export function AccessActions(props: { id: string; name: string; active: boolean }) {
+  const { id, name, active } = props;
   const [reset, setReset] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
-  const plan = person.plan_name && `${person.plan_name}, até ${day(person.ends_on!)}`;
   return (
-    <li className="border-b border-linha py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Identity
-          name={own ? `${person.name} (você)` : person.name}
-          detail={`${person.email} · ${plan || ROLES[person.role]}`}
-          muted={!person.active}
-          href={person.role === "student" ? `/admin/pessoas/${person.id}` : undefined}
-        />
-        {!own && (
-          <div className="flex flex-wrap gap-2">
-            {needsPlan && (
-              <select
-                aria-label={`Ativar plano de ${person.name}`}
-                className="campo w-auto border-neon"
-                value=""
-                disabled={pending}
-                onChange={(event) => {
-                  const plan = plans.find((p) => p.id === event.target.value)!;
-                  if (!window.confirm(`Ativar ${plan.name} para ${person.name} por 30 dias?`)) return;
-                  startTransition(async () => {
-                    const result = await choosePlan(person.id, plan.id, false);
-                    startTransition(() => setReset(result));
-                  });
-                }}
-              >
-                <option value="" disabled>
-                  Ativar plano
-                </option>
-                {plans.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.name}, {money(plan.price_cents)}
-                  </option>
-                ))}
-              </select>
-            )}
-            {person.active && (
-              <button
-                type="button"
-                className="botao-claro"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    const result = await createResetLink(person.id, person.name);
-                    startTransition(() => setReset(result));
-                  })
-                }
-              >
-                Nova senha
-              </button>
-            )}
-            <Confirm
-              label={person.active ? "Desativar" : "Reativar"}
-              question={
-                person.active
-                  ? `Desativar ${person.name}? A pessoa perde o acesso na hora. O histórico fica guardado.`
-                  : `Reativar ${person.name}? A pessoa volta a entrar com a mesma senha.`
-              }
-              run={() => setPersonActive(person.id, !person.active)}
-            />
-          </div>
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {active && (
+          <button
+            type="button"
+            className="botao-claro"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await createResetLink(id, name);
+                startTransition(() => setReset(result));
+              })
+            }
+          >
+            Gerar nova senha
+          </button>
         )}
+        <Confirm
+          label={active ? "Desativar" : "Reativar"}
+          question={
+            active
+              ? `Desativar ${name}? A pessoa perde o acesso na hora. O histórico fica guardado.`
+              : `Reativar ${name}? A pessoa volta a entrar com a mesma senha.`
+          }
+          run={() => setPersonActive(id, !active)}
+        />
       </div>
       {reset.message && (
         <p role="alert" className="mt-2 text-alerta">
           {reset.message}
         </p>
       )}
-      {reset.link && person.active && (
+      {reset.link && active && (
         <ShareLink
           key={reset.at}
           link={reset.link}
           note="Vale por 24 horas."
-          message={(name, url) => `Oi, ${name}! Crie sua nova senha da Pure aqui: ${url}`}
+          message={(first, url) => `Oi, ${first}! Crie sua nova senha da Pure aqui: ${url}`}
         />
       )}
-    </li>
+    </div>
   );
 }
 
-function Identity(props: { name: string; detail: string; muted?: boolean; href?: string }) {
-  const { name, detail, muted, href } = props;
+function Identity(props: { name: string; detail: string; muted?: boolean }) {
+  const { name, detail, muted } = props;
   return (
     <div className="min-w-0">
       <p className={`text-lg font-semibold ${muted ? "text-poeira" : ""}`}>
-        {href ? (
-          <Link href={href} className="underline-offset-4 hover:text-neon hover:underline">
-            {name}
-          </Link>
-        ) : (
-          name
-        )}
+        {name}
         {muted && ", sem acesso"}
       </p>
       <p className="break-words text-poeira">{detail}</p>

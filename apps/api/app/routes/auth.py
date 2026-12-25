@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select
 
 from app.clock import now, today
 from app.config import config
-from app.errors import AppError
+from app.errors import AppError, not_found
 from app.models import (
     AuthSession,
     Consent,
@@ -16,8 +16,9 @@ from app.models import (
     Membership,
     Plan,
     Profile,
+    Role,
 )
-from app.schemas import AcceptIn, LinkOut, LoginIn, SessionOut
+from app.schemas import AcceptIn, DemoIn, LinkOut, LoginIn, SessionOut
 from app.security import (
     CurrentSession,
     Db,
@@ -34,6 +35,13 @@ TERMS_VERSION = "2026-12-minuta"
 MAX_FAILURES = 8
 FAILURE_WINDOW = timedelta(minutes=15)
 MEMBERSHIP_DAYS = 30
+
+# Contas fictícias do seed que entram sem senha, só com ENVIRONMENT=local.
+DEMO_LOGINS = {
+    Role.student: "aluno@example.com",
+    Role.coach: "coach@example.com",
+    Role.admin: "dono@example.com",
+}
 
 
 def start_membership(db: Db, student: Profile, plan: Plan, starts_on: date | None = None) -> None:
@@ -79,6 +87,32 @@ def login(data: LoginIn, db: Db) -> SessionOut:
 
     db.execute(delete(LoginFailure).where(LoginFailure.email == data.email))
     db.execute(delete(AuthSession).where(AuthSession.expires_at < now()))
+    out = session_out(db, profile)
+    db.commit()
+    return out
+
+
+def _demo_profiles(db: Db) -> dict[Role, Profile]:
+    if config.environment != "local":
+        return {}
+    people = db.scalars(
+        select(Profile).where(Profile.email.in_(DEMO_LOGINS.values()), Profile.active)
+    )
+    return {p.role: p for p in people if DEMO_LOGINS[p.role] == p.email}
+
+
+@router.get("/auth/demo")
+def demo_roles(db: Db) -> list[Role]:
+    """Perfis com entrada rápida na demonstração. Em produção, nenhum."""
+    found = _demo_profiles(db)
+    return [role for role in DEMO_LOGINS if role in found]
+
+
+@router.post("/auth/demo")
+def demo_login(data: DemoIn, db: Db) -> SessionOut:
+    profile = _demo_profiles(db).get(data.role)
+    if not profile:
+        raise not_found("A entrada de demonstração não está disponível.")
     out = session_out(db, profile)
     db.commit()
     return out

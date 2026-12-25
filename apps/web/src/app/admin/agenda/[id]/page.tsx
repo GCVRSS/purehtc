@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DayWorkout, workoutOn } from "@/components/next-class";
 import { RosterView } from "@/components/roster";
 import {
   api,
@@ -27,6 +28,8 @@ export default async function ClassPage({ params }: PageProps<"/admin/agenda/[id
   }
   const { session } = roster;
   const today = boxToday();
+  const coach = me.role === "coach";
+  const workout = coach ? await workoutOn(session.day) : undefined;
   return (
     <>
       <Link
@@ -58,7 +61,8 @@ export default async function ClassPage({ params }: PageProps<"/admin/agenda/[id
         roster={roster}
         canMark={session.day <= today}
         open={!isPast(session.starts_at)}
-        owner={me.role === "admin" ? await ownerData(session, today) : undefined}
+        owner={coach ? undefined : await ownerData(session, today)}
+        aside={coach && <DayWorkout workout={workout} day={session.day} />}
       />
     </>
   );

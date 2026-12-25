@@ -100,6 +100,7 @@ Prefixo `/api/v1`. Erros seguem um formato único, com código estável (`CLASS_
 | Rota | Função | Etapa |
 |---|---|---|
 | `GET /health` | Situação da API | 1 |
+| `GET`, `POST /auth/demo` | Entrada sem senha nas contas de exemplo; só com `ENVIRONMENT=local` | 6 |
 | `POST /auth/login`, `POST /auth/logout` | Entrar e sair | 1 |
 | `GET /invites/{token}` | Mostra os dados do convite | 1 |
 | `POST /invites/{token}/accept` | Cria o acesso e registra consentimentos | 1 |

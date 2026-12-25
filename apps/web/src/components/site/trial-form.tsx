@@ -3,13 +3,14 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
+import { DemoLogin } from "@/components/demo-login";
 import { Feedback, Field, Form, PasswordField } from "@/components/form";
 import { startTrial } from "@/lib/actions";
-import type { TrialClass } from "@/lib/api";
+import type { Role, TrialClass } from "@/lib/api";
 import { hour, longDay } from "@/lib/format";
 
 /** Cria a conta e, se a pessoa quiser, já marca o treino. Termina na área do aluno. */
-export function TrialForm({ classes }: { classes: TrialClass[] }) {
+export function TrialForm({ classes, demo }: { classes: TrialClass[]; demo: Role[] }) {
   const [state, action, pending] = useActionState(startTrial, {});
   const days = [...new Set(classes.map((c) => c.day))].slice(0, 7);
   const [pickedDay, setDay] = useState(days[0]);
@@ -141,6 +142,7 @@ export function TrialForm({ classes }: { classes: TrialClass[] }) {
             {pending ? "Criando sua conta" : picked ? "Criar conta e agendar" : "Criar conta"}
           </button>
           <Feedback state={state} />
+          <DemoLogin roles={demo} />
           <p>
             Já tem conta?{" "}
             <Link href="/entrar" className="font-semibold underline underline-offset-4">

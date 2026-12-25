@@ -109,3 +109,20 @@ test("o dono avisa a turma, entrega a cópia e exclui os dados de um aluno", asy
   await student.goto("/app");
   await expect(student).toHaveURL("/entrar");
 });
+
+test("a demonstração entra em cada perfil sem senha", async ({ page }) => {
+  const profiles = [
+    ["aluno", "/app"],
+    ["professor", "/admin"],
+    ["administrador", "/admin"],
+  ];
+  for (const start of ["/", "/entrar"]) {
+    for (const [name, home] of profiles) {
+      await page.context().clearCookies();
+      await page.goto(start);
+      await page.getByRole("button", { name: `Entrar como ${name}` }).click();
+      await expect(page).toHaveURL(home);
+      if (home === "/admin") await expect(page.getByText(`Portal do ${name}`)).toBeVisible();
+    }
+  }
+});

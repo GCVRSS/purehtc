@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { useActionState, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Feedback, Field, Form, Select } from "@/components/form";
 import {
   addStudent,
@@ -37,8 +37,10 @@ export function RosterView(props: {
   canMark: boolean;
   open: boolean;
   owner?: OwnerData;
+  /** O que aparece ao lado da lista para quem não gerencia a aula. */
+  aside?: ReactNode;
 }) {
-  const { roster, canMark, open, owner } = props;
+  const { roster, canMark, open, owner, aside } = props;
   const { session } = roster;
   const [result, setResult] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
@@ -175,6 +177,7 @@ export function RosterView(props: {
           </section>
         )}
       </div>
+      {aside}
       {owner && (
         <div className="grid content-start gap-10">
           <form

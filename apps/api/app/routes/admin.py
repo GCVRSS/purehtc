@@ -1,11 +1,11 @@
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import selectinload
 
-from app.booking import notify, release_future_bookings, retry_deadlock
+from app.booking import SEATED, monday, notify, release_future_bookings, retry_deadlock
 from app.clock import BOX_TZ, now, today
 from app.config import config
 from app.errors import AppError, not_found
@@ -18,14 +18,18 @@ from app.models import (
     Lead,
     LeadStatus,
     LinkKind,
+    Membership,
     Plan,
     Profile,
     Role,
+    SessionStatus,
     SiteSettings,
 )
 from app.routes.me import current_membership
 from app.schemas import (
     AbsentOut,
+    DayLoadOut,
+    HourLoadOut,
     InviteIn,
     InviteOut,
     LeadOut,
@@ -45,6 +49,7 @@ router = APIRouter(prefix="/admin", tags=["painel"], dependencies=[Depends(requi
 
 EXPIRING_DAYS = 7
 ABSENT_DAYS = 7
+METRIC_DAYS = 30
 
 
 def _pending():
@@ -58,6 +63,7 @@ def _pending():
 
 def person_out(profile: Profile) -> PersonOut:
     membership = current_membership(profile)
+    owes = membership and membership.ends_on >= today() and not membership.paid_on
     return PersonOut(
         id=profile.id,
         name=profile.name,
@@ -68,6 +74,8 @@ def person_out(profile: Profile) -> PersonOut:
         plan_name=membership.plan.name if membership else None,
         ends_on=membership.ends_on if membership else None,
         trial=bool(membership and membership.class_limit),
+        contract_id=membership.id if membership else None,
+        owed_cents=membership.price_cents if owes else 0,
     )
 
 
@@ -128,6 +136,59 @@ def _absent(db: Db, students: list[Profile]) -> list[AbsentOut]:
     return sorted(absent, key=lambda p: p.last_day or date.min)
 
 
+def _attendance(db: Db) -> int | None:
+    """De cada 100 chamadas feitas, quantas presenças."""
+    marked = dict(
+        db.execute(
+            select(Booking.status, func.count())
+            .join(ClassSession, ClassSession.id == Booking.session_id)
+            .where(
+                Booking.status.in_((BookingStatus.attended, BookingStatus.no_show)),
+                ClassSession.day > today() - timedelta(days=METRIC_DAYS),
+            )
+            .group_by(Booking.status)
+        ).all()
+    )
+    total = sum(marked.values())
+    return round(100 * marked.get(BookingStatus.attended, 0) / total) if total else None
+
+
+def _load(db: Db, first: date, last: date) -> list[tuple[datetime, int, int]]:
+    """Início, vagas ocupadas e capacidade de cada aula que não foi cancelada."""
+    return db.execute(
+        select(ClassSession.starts_at, func.count(Booking.id), ClassSession.capacity)
+        .outerjoin(Booking, (Booking.session_id == ClassSession.id) & Booking.status.in_(SEATED))
+        .where(
+            ClassSession.day.between(first, last),
+            ClassSession.status == SessionStatus.scheduled,
+        )
+        .group_by(ClassSession.id)
+    ).all()
+
+
+def _week_load(db: Db) -> list[DayLoadOut]:
+    first = monday(today())
+    week = [DayLoadOut(day=first + timedelta(days=n), booked=0, capacity=0) for n in range(7)]
+    for starts_at, booked, capacity in _load(db, first, first + timedelta(days=6)):
+        day = week[starts_at.astimezone(BOX_TZ).weekday()]
+        day.booked += booked
+        day.capacity += capacity
+    return week
+
+
+def _hour_load(db: Db) -> list[HourLoadOut]:
+    """Quanto cada horário encheu, em média, até hoje."""
+    hours: dict[str, list[int]] = {}
+    for starts_at, booked, capacity in _load(db, today() - timedelta(days=METRIC_DAYS), today()):
+        total = hours.setdefault(f"{starts_at.astimezone(BOX_TZ):%H:%M}", [0, 0])
+        total[0] += booked
+        total[1] += capacity
+    return [
+        HourLoadOut(hour=hour, percent=round(100 * booked / capacity))
+        for hour, (booked, capacity) in sorted(hours.items())
+    ]
+
+
 @router.get("/overview")
 def overview(db: Db) -> OverviewOut:
     profiles = [p for p in _people(db) if p.role == Role.student and p.active]
@@ -137,19 +198,24 @@ def overview(db: Db) -> OverviewOut:
     limit = today() + timedelta(days=EXPIRING_DAYS)
     # memberships vem do fim mais distante para o mais próximo: já renovado não entra.
     expiring = [p for p in students if p.memberships and p.memberships[0].ends_on <= limit]
-    unpaid = [
-        p
-        for p in students
-        if (c := contracts[p.id]) and c.ends_on >= today() and c.price_cents and not c.paid_on
-    ]
+    unpaid = [out for out in map(person_out, students) if out.owed_cents]
     return OverviewOut(
         active_students=len(students),
+        received_cents=db.scalar(
+            select(func.coalesce(func.sum(Membership.price_cents), 0)).where(
+                Membership.paid_on > today() - timedelta(days=METRIC_DAYS)
+            )
+        ),
+        owed_cents=sum(p.owed_cents for p in unpaid),
+        attendance_percent=_attendance(db),
+        week=_week_load(db),
+        hours=_hour_load(db),
         pending_invites=db.scalar(select(func.count()).select_from(Invite).where(*_pending())),
         new_leads=db.scalar(
             select(func.count()).select_from(Lead).where(Lead.status == LeadStatus.new)
         ),
         expiring=sorted(map(person_out, expiring), key=lambda p: p.ends_on),
-        unpaid=[person_out(p) for p in unpaid],
+        unpaid=unpaid,
         absent=_absent(
             db,
             [p for p in students if (c := contracts[p.id]) and c.ends_on >= today()],

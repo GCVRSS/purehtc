@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/access-forms";
+import { DemoLogin } from "@/components/demo-login";
 import { AccessScreen } from "@/components/access-screen";
-import { getMe, getSite, homeFor, nullOnApiError } from "@/lib/api";
+import { getDemoRoles, getMe, getSite, homeFor, nullOnApiError } from "@/lib/api";
 import { whatsappUrl } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -17,6 +18,11 @@ export default function LoginPage() {
       </Suspense>
       <h1 className="titulo mb-8 text-7xl">Bora treinar.</h1>
       <LoginForm />
+      <Suspense fallback={null}>
+        <div className="mt-4">
+          <Demo />
+        </div>
+      </Suspense>
       <p className="mt-8 text-poeira">
         Ainda não tem conta?{" "}
         <Link
@@ -34,6 +40,10 @@ export default function LoginPage() {
       </p>
     </AccessScreen>
   );
+}
+
+async function Demo() {
+  return <DemoLogin roles={await getDemoRoles()} />;
 }
 
 async function AskForAccess() {

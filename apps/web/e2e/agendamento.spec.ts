@@ -121,3 +121,16 @@ test("o coach vê a agenda, mas não a gestão", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Quem vai" })).toBeVisible();
   await expect(page.getByText("Adicionar aluno")).toHaveCount(0);
 });
+
+test("o professor vê a próxima aula, quem vai e o treino", async ({ page }) => {
+  await login(page, "coach@example.com");
+  await expect(page).toHaveURL("/admin");
+  const next = page.getByRole("region", { name: /Sua próxima aula|Acontecendo agora/ });
+  const people = next.getByRole("list", { name: "Quem vai" }).getByRole("listitem");
+  const name = await people.first().innerText();
+  const title = await page.getByLabel("Treino da aula").getByRole("heading", { level: 2 }).innerText();
+  await next.getByRole("link", { name: /^Abrir/ }).click();
+  await expect(page).toHaveURL(/\/admin\/agenda\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("link", { name }).first()).toBeVisible();
+  await expect(page.getByLabel("Treino da aula").getByRole("heading", { name: title })).toBeVisible();
+});

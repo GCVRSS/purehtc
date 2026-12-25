@@ -154,3 +154,29 @@ def test_station_records(client, login, student):  # noqa: F811
     assert client.delete(url, headers=other[0]).status_code == 404
     assert client.delete(url, headers=who[0]).status_code == 204
     assert client.get("me/records", headers=who[0]).json()[1]["best"] == 285
+
+
+def test_overview_adds_up_money_attendance_and_load(client, admin, student, db):  # noqa: F811
+    paid, owing = student("paga"), student("deve")
+    contracts = {
+        str(m.student_id): m
+        for m in db.scalars(select(Membership).order_by(Membership.created_at)).all()
+    }
+    contracts[str(paid[1])].price_cents, contracts[str(paid[1])].paid_on = 19000, today()
+    contracts[str(owing[1])].price_cents = 22000
+    old = today() - timedelta(days=1)
+    lesson = ClassSession(
+        day=old, starts_at=at(old, time(18)), ends_at=at(old, time(19)), capacity=4
+    )
+    db.add(lesson)
+    db.flush()
+    for who, status in ((paid, BookingStatus.attended), (owing, BookingStatus.no_show)):
+        db.add(Booking(session_id=lesson.id, student_id=who[1], status=status, counts=True))
+    db.commit()
+
+    seen = client.get("admin/overview", headers=admin).json()
+    assert (seen["received_cents"], seen["owed_cents"]) == (19000, 22000)
+    assert seen["attendance_percent"] == 50
+    assert [p["contract_id"] for p in seen["unpaid"]] == [str(contracts[str(owing[1])].id)]
+    assert {"hour": "18:00", "percent": 50} in seen["hours"]
+    assert len(seen["week"]) == 7

@@ -6,9 +6,11 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.clock import now, today
+from app.config import config
 from app.db import engine
 from app.main import app
 from app.models import AuthSession, Consent, Invite, Membership, Plan, Profile, Role
+from app.routes.auth import DEMO_LOGINS
 from tests.conftest import PASSWORD
 
 PUBLIC = {
@@ -18,6 +20,8 @@ PUBLIC = {
     ("GET", "/api/v1/public/workout-today"),
     ("POST", "/api/v1/public/trial"),
     ("POST", "/api/v1/auth/login"),
+    ("GET", "/api/v1/auth/demo"),
+    ("POST", "/api/v1/auth/demo"),
     ("GET", "/api/v1/invites/{token}"),
     ("POST", "/api/v1/invites/{token}/accept"),
 }
@@ -236,3 +240,27 @@ def test_row_level_security_is_on_everywhere(db):
             )
         ).all()
     assert unprotected == []
+
+
+def test_demo_login_enters_only_the_sample_accounts(client, login):
+    assert client.get("auth/demo").json() == []
+    assert client.post("auth/demo", json={"role": "admin"}).status_code == 404
+    login(Role.admin, "outro@example.com")
+    assert client.get("auth/demo").json() == []
+
+    for role, email in DEMO_LOGINS.items():
+        login(role, email)
+    assert client.get("auth/demo").json() == ["student", "coach", "admin"]
+    for role, email in DEMO_LOGINS.items():
+        session = client.post("auth/demo", json={"role": role}).json()
+        me = client.get("me", headers={"Authorization": f"Bearer {session['token']}"}).json()
+        assert (me["role"], me["email"]) == (role, email)
+
+
+def test_demo_login_does_not_exist_in_production(client, login, monkeypatch):
+    for role, email in DEMO_LOGINS.items():
+        login(role, email)
+    monkeypatch.setattr(config, "environment", "production")
+    assert client.get("auth/demo").json() == []
+    for role in DEMO_LOGINS:
+        assert client.post("auth/demo", json={"role": role}).status_code == 404

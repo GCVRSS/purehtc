@@ -9,7 +9,7 @@ import { Race } from "@/components/site/race";
 import { Statement } from "@/components/site/statement";
 import { TodayWorkout } from "@/components/site/today";
 import { TrialForm } from "@/components/site/trial-form";
-import { api, getSite, nullOnApiError, type TrialClass, type WorkoutPreview } from "@/lib/api";
+import { api, getDemoRoles, getSite, nullOnApiError, type TrialClass, type WorkoutPreview } from "@/lib/api";
 import { money, phone, whatsappUrl } from "@/lib/format";
 
 const INSTAGRAM = "https://www.instagram.com/purehtc/";
@@ -123,11 +123,12 @@ async function Today() {
 }
 
 async function Trial() {
-  const [classes, site] = await Promise.all([
+  const [classes, site, demo] = await Promise.all([
     api<TrialClass[]>("/public/classes").catch(nullOnApiError),
     getSite(),
+    getDemoRoles(),
   ]);
-  if (classes) return <TrialForm classes={classes} />;
+  if (classes) return <TrialForm classes={classes} demo={demo} />;
   return (
     <div className="px-5 pb-24 md:px-10">
       <p className="mb-6 text-lg">O cadastro está fora do ar agora. Chame o box e a gente combina.</p>

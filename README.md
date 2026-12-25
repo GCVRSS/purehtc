@@ -74,7 +74,7 @@ Abra http://localhost:3000. Para encerrar, use Ctrl+C. O banco continua ligado; 
 
 ### Contas de exemplo
 
-São fictícias e só existem no banco local. A senha de todas é `treino-local`.
+São fictícias e só existem no banco local. No cadastro da página inicial, abaixo de **Criar conta**, e na tela **Entrar**, há botões que entram nelas sem senha. Eles somem quando `ENVIRONMENT` não é `local`. A senha de todas é `treino-local`.
 
 | E-mail | Acesso |
 |---|---|
@@ -87,7 +87,8 @@ São fictícias e só existem no banco local. A senha de todas é `treino-local`
 
 - **O Postgres não foi encontrado:** defina `PG_BIN` com a pasta `bin` dele, por exemplo `$env:PG_BIN = "C:\Program Files\PostgreSQL\17\bin"`, e repita o comando.
 - **Porta em uso:** feche o que estiver usando a 3000 ou a 8000. O banco usa a 54329 e não mexe em outro Postgres do computador.
-- **Recomeçar com dados novos:** os treinos de exemplo são criados para a semana atual. Se já passou uma semana, rode `pnpm.cmd db:stop`, apague a pasta `.local` e rode `pnpm.cmd preparar` de novo. **Isso apaga tudo o que foi cadastrado no banco local.**
+- **Aulas vazias porque passou tempo:** rode `pnpm.cmd preparar` de novo. Ele completa a semana atual e a próxima com alunos, chamadas e treinos fictícios, sem apagar nada.
+- **Recomeçar do zero:** rode `pnpm.cmd db:stop`, apague a pasta `.local` e rode `pnpm.cmd preparar`. **Isso apaga tudo o que foi cadastrado no banco local.**
 - **Mac ou Linux:** instale Node 24, pnpm, uv e PostgreSQL pelo gerenciador do sistema e use `pnpm` no lugar de `pnpm.cmd`.
 
 Para criar um administrador de verdade:

@@ -12,6 +12,7 @@ from app.booking import monday
 from app.clock import BOX_TZ, today
 from app.config import config
 from app.db import SessionLocal
+from app.demo_class import demo_class
 from app.models import (
     Article,
     ArticleKind,
@@ -35,16 +36,16 @@ from app.models import (
     TimeSource,
     Workout,
 )
-from app.routes.auth import TERMS_VERSION
+from app.routes.auth import DEMO_LOGINS, TERMS_VERSION
 from app.schemas import Email, Password
 from app.security import hash_password
 
 # Contas fictícias, só para o banco local. O comando se recusa a rodar fora dele.
 DEMO_PASSWORD = "treino-local"
 DEMO_PEOPLE = [
-    ("Dono (exemplo)", "dono@example.com", Role.admin, None, 0),
-    ("Professor (exemplo)", "coach@example.com", Role.coach, None, 0),
-    ("Aluno Um (exemplo)", "aluno@example.com", Role.student, "3x por semana", 24),
+    ("Dono (exemplo)", DEMO_LOGINS[Role.admin], Role.admin, None, 0),
+    ("Professor (exemplo)", DEMO_LOGINS[Role.coach], Role.coach, None, 0),
+    ("Aluno Um (exemplo)", DEMO_LOGINS[Role.student], Role.student, "3x por semana", 24),
     ("Aluno Dois (exemplo)", "aluno2@example.com", Role.student, "2x por semana", 4),
 ]
 
@@ -194,10 +195,19 @@ DEMO_WORKOUTS = [
 ]
 
 
+# O recado do professor em cada dia, na mesma ordem.
+DEMO_NOTES = [
+    "Ritmo de conversa na primeira volta. Quem sair forte demais paga na terceira.",
+    "Só suba a carga se o tronco continuar firme. Descanse 2 minutos entre as séries.",
+    "Braços estendidos e passos curtos no trenó. Não pare no meio da pista.",
+    "Escolha um ritmo que dê para manter até o fim. Divida os wall balls antes de cansar.",
+    "Hoje é teste. Anote o tempo: vamos repetir daqui a um mês e comparar.",
+    "Combinem a troca antes de largar. Quem descansa puxa o parceiro.",
+]
+
+
 def demo_workouts(db: Session) -> None:
-    """Seis semanas de treino e os resultados dos dois alunos de exemplo."""
-    if db.scalar(select(Workout.id).limit(1)):
-        return
+    """Da próxima semana até cinco atrás, com resultados dos dois alunos. Só cria o que falta."""
     first = db.scalar(select(Profile).where(Profile.email == "aluno@example.com"))
     second = db.scalar(select(Profile).where(Profile.email == "aluno2@example.com"))
     for person in (first, second):
@@ -211,22 +221,27 @@ def demo_workouts(db: Session) -> None:
             db.add(
                 Consent(profile_id=person.id, kind=ConsentKind.ranking, text_version=TERMS_VERSION)
             )
-    for week in range(6):
+    for week in range(-1, 6):
         for weekday, (title, kind, blocks) in enumerate(DEMO_WORKOUTS):
             day = monday(today()) - timedelta(weeks=week) + timedelta(days=weekday)
+            existing = db.scalar(select(Workout).where(Workout.day == day))
+            if existing:
+                if existing.notes == "Treino de exemplo.":
+                    existing.notes = DEMO_NOTES[weekday]
+                continue
             workout = Workout(
                 day=day,
                 title=title,
                 kind=kind,
                 blocks=blocks,
-                notes="Treino de exemplo.",
+                notes=DEMO_NOTES[weekday],
                 publish_at=datetime.combine(day - timedelta(days=7), time(5), BOX_TZ),
             )
             db.add(workout)
             db.flush()
             # Segunda, quarta e sexta, como em demo_history. A última sexta fica sem
             # resultado, para dar para registrar um.
-            if week == 0 or weekday not in (0, 2, 4) or (week, weekday) == (1, 4):
+            if week <= 0 or weekday not in (0, 2, 4) or (week, weekday) == (1, 4):
                 continue
             if (week, weekday) not in ((2, 4), (4, 0)):
                 db.add(_demo_result(workout, first, 1500 + 24 * week + 90 * weekday, week))
@@ -335,6 +350,7 @@ def seed() -> None:
         demo_workouts(db)
         demo_records(db)
         demo_articles(db)
+        demo_class(db, hash_password(DEMO_PASSWORD))
         if not db.scalar(select(Lead.id).limit(1)):
             db.add(Lead(name="Interessado (exemplo)", whatsapp="19900000000"))
         db.commit()

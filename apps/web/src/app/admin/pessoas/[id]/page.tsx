@@ -5,6 +5,7 @@ import { Contracts } from "@/components/contracts";
 import { TrainingHistory } from "@/components/history";
 import { PersonalData } from "@/components/erase-person";
 import { NutritionFiles } from "@/components/nutrition-files";
+import { AccessActions } from "@/components/people";
 import { StationRecords } from "@/components/records";
 import {
   api,
@@ -95,6 +96,14 @@ export default async function StudentPage({ params }: PageProps<"/admin/pessoas/
                   Só com nutricionista responsável. Apenas você e o aluno têm acesso.
                 </p>
                 <NutritionFiles files={billing[2]} studentId={student.id} />
+              </section>
+              <section className="mt-12">
+                <h2 className="titulo mb-3 text-4xl">Acesso</h2>
+                <p className="mb-4 text-poeira">
+                  A nova senha é criada pelo aluno, por um link que você envia. Desativar encerra o
+                  acesso e guarda o histórico.
+                </p>
+                <AccessActions id={student.id} name={student.name} active={student.active} />
               </section>
               <PersonalData id={student.id} name={student.name} />
             </>

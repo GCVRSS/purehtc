@@ -41,9 +41,9 @@ export function Agenda(props: { classes: AdminClass[]; weekStart: string; today:
   );
 }
 
-export function ClassLinks({ classes }: { classes: AdminClass[] }) {
+export function ClassLinks({ classes, wide }: { classes: AdminClass[]; wide?: boolean }) {
   return (
-    <ul className="grid grid-cols-1 gap-2">
+    <ul className={`grid grid-cols-1 gap-2 ${wide ? "xl:grid-cols-2" : ""}`}>
       {classes.map((item) => {
         const cancelled = item.status === "cancelled";
         const full = item.booked >= item.capacity;

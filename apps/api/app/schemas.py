@@ -53,6 +53,10 @@ class LoginIn(BaseModel):
     password: Annotated[str, StringConstraints(max_length=128)]
 
 
+class DemoIn(BaseModel):
+    role: Role
+
+
 class SessionOut(BaseModel):
     token: str
     role: Role
@@ -138,6 +142,8 @@ class PersonOut(BaseModel):
     plan_name: str | None
     ends_on: date | None
     trial: bool
+    contract_id: uuid.UUID | None
+    owed_cents: int  # contrato em vigor ainda sem pagamento
 
 
 class PlanChoiceIn(BaseModel):
@@ -242,8 +248,24 @@ class AbsentOut(BaseModel):
     last_day: date | None
 
 
+class DayLoadOut(BaseModel):
+    day: date
+    booked: int
+    capacity: int
+
+
+class HourLoadOut(BaseModel):
+    hour: str
+    percent: int
+
+
 class OverviewOut(BaseModel):
     active_students: int
+    received_cents: int
+    owed_cents: int
+    attendance_percent: int | None
+    week: list[DayLoadOut]
+    hours: list[HourLoadOut]
     pending_invites: int
     new_leads: int
     expiring: list[PersonOut]

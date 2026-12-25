@@ -72,7 +72,7 @@ test("o aluno registra o resultado, entra no ranking e vê no perfil", async ({ 
   await login(coach, "coach@example.com");
   await expect(coach).toHaveURL("/admin");
   await coach.goto(`/admin/treinos?semana=${friday}`);
-  await coach.locator("li", { hasText: "1 resultado" }).getByRole("link").first().click();
+  await coach.getByRole("link", { name: /Simulado curto/ }).click();
   await expect(coach.getByText("31:07")).toBeVisible();
   await expect(coach.getByLabel("Publicação")).toBeDisabled();
 

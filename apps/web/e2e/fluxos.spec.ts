@@ -22,7 +22,7 @@ test("cada papel cai na sua área e não entra na do outro", async ({ page, brow
   await owner.goto("/admin/pessoas");
   await owner.getByRole("link", { name: "Aluno Um (exemplo)" }).click();
   await expect(owner.getByRole("heading", { name: "Histórico de treinos" })).toBeVisible();
-  await expect(owner.getByText("aluno@example.com", { exact: true })).toBeVisible();
+  await expect(owner.getByRole("definition").filter({ hasText: "aluno@example.com" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL("/entrar");
@@ -88,8 +88,11 @@ test("o dono convida, o aluno cria a senha, edita o perfil e perde o acesso", as
 
   await page.reload();
   page.on("dialog", (dialog) => dialog.accept());
-  await page.getByRole("listitem").filter({ hasText: email }).getByText("Desativar").click();
-  await expect(page.getByText(`${name}, sem acesso`)).toBeVisible();
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Desativar" }).click();
+  await expect(page.getByText("Sem acesso à plataforma.")).toBeVisible();
+  await page.goto("/admin/pessoas?filtro=desativados");
+  await expect(page.getByRole("link", { name })).toBeVisible();
   await student.goto("/app");
   await expect(student).toHaveURL("/entrar");
 });
@@ -143,8 +146,11 @@ test("visitante cria a conta, sai com treino marcado e vira aluno", async ({ pag
   await owner.goto("/admin/interessados");
   await expect(owner.getByLabel(`Situação de ${name}`)).toHaveValue("new");
   await owner.goto("/admin/pessoas");
-  await owner.getByLabel(`Ativar plano de ${name}`).selectOption({ index: 3 });
-  await expect(owner.getByLabel(`Ativar plano de ${name}`)).toHaveCount(0);
+  await owner.getByRole("button", { name: /^Sem plano/ }).click();
+  await owner.getByRole("link", { name }).click();
+  await owner.getByLabel("Ativar plano por 30 dias").selectOption({ index: 2 });
+  await owner.getByRole("button", { name: "Ativar", exact: true }).click();
+  await expect(owner.getByText("Plano ativado.")).toBeVisible();
   await owner.goto("/admin/interessados");
   await expect(owner.getByLabel(`Situação de ${name}`)).toHaveValue("enrolled");
 

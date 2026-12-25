@@ -32,6 +32,17 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   return state;
 }
 
+export async function demoLogin(_: FormState, form: FormData): Promise<FormState> {
+  let destination = "";
+  const state = await attempt(async () => {
+    const session = await api<Session>("/auth/demo", "POST", { role: value(form, "role") });
+    await openSession(session);
+    destination = homeFor(session.role);
+  });
+  if (destination) redirect(destination);
+  return state;
+}
+
 export async function logout() {
   // Mesmo se a API falhar, a pessoa sai deste aparelho.
   await attempt(() => api("/auth/logout", "POST"));

@@ -67,3 +67,26 @@ test("o aluno registra um tempo e o recorde muda", async ({ page }) => {
   await page.getByRole("button", { name: /^Apagar o tempo de/ }).first().click();
   await expect(ski).toContainText("4:22");
 });
+
+test("o dono recebe um pagamento pelo início e filtra as pessoas", async ({ page }) => {
+  page.on("dialog", (dialog) => dialog.accept());
+  await login(page, "dono@example.com");
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { name: "Reservas da semana" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Horários mais cheios" })).toBeVisible();
+  const unpaid = page.locator("section", { hasText: "Pagamentos em aberto" }).last();
+  await unpaid.getByRole("button", { name: /^Ver mais/ }).click();
+  const receive = unpaid.getByRole("button", { name: /^Recebi de / }).last();
+  const name = (await receive.getAttribute("aria-label"))!.replace("Recebi de ", "");
+  await receive.click();
+  await expect(unpaid.getByRole("link", { name, exact: true })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Em aberto" }).click();
+  await expect(page).toHaveURL("/admin/pessoas?filtro=devendo");
+  await expect(page.getByRole("button", { name: /^Pagamento em aberto/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Todos os alunos/ }).click();
+  await page.getByLabel("Buscar por nome ou e-mail").fill("antonio");
+  await expect(page.getByRole("link", { name: /^Antônio/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Aluno Um (exemplo)" })).toHaveCount(0);
+});

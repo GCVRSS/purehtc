@@ -62,6 +62,9 @@ export class ApiError extends Error {
 /** Dados públicos do box, ou null se a API estiver fora do ar. */
 export const getSite = () => api<Site>("/public/site").catch(nullOnApiError);
 
+/** Perfis de exemplo com entrada rápida. Vazio em produção e se a API estiver fora do ar. */
+export const getDemoRoles = async () => (await api<Role[]>("/auth/demo").catch(nullOnApiError)) ?? [];
+
 /** Única porta de saída para a API. O token nunca chega ao navegador. */
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;

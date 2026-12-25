@@ -117,6 +117,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Roles
+         * @description Perfis com entrada rápida na demonstração. Em produção, nenhum.
+         */
+        get: operations["demo_roles_api_v1_auth_demo_get"];
+        put?: never;
+        /** Demo Login */
+        post: operations["demo_login_api_v1_auth_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -1605,6 +1626,22 @@ export interface components {
              */
             target: string;
         };
+        /** DayLoadOut */
+        DayLoadOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Booked */
+            booked: number;
+            /** Capacity */
+            capacity: number;
+        };
+        /** DemoIn */
+        DemoIn: {
+            role: components["schemas"]["Role"];
+        };
         /**
          * DoneOut
          * @description O treino de uma aula passada e, se houver, o resultado do aluno.
@@ -1643,6 +1680,13 @@ export interface components {
             missed: number;
             /** Classes */
             classes: components["schemas"]["PastClassOut"][];
+        };
+        /** HourLoadOut */
+        HourLoadOut: {
+            /** Hour */
+            hour: string;
+            /** Percent */
+            percent: number;
         };
         /** HoursRow */
         HoursRow: {
@@ -1886,6 +1930,16 @@ export interface components {
         OverviewOut: {
             /** Active Students */
             active_students: number;
+            /** Received Cents */
+            received_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Attendance Percent */
+            attendance_percent: number | null;
+            /** Week */
+            week: components["schemas"]["DayLoadOut"][];
+            /** Hours */
+            hours: components["schemas"]["HourLoadOut"][];
             /** Pending Invites */
             pending_invites: number;
             /** New Leads */
@@ -1970,6 +2024,10 @@ export interface components {
             ends_on: string | null;
             /** Trial */
             trial: boolean;
+            /** Contract Id */
+            contract_id: string | null;
+            /** Owed Cents */
+            owed_cents: number;
         };
         /** PlanChoiceIn */
         PlanChoiceIn: {
@@ -2795,6 +2853,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demo_roles_api_v1_auth_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Role"][];
+                };
+            };
+        };
+    };
+    demo_login_api_v1_auth_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoIn"];
             };
         };
         responses: {
