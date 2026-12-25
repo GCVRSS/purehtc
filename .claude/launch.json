@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "pure", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev.mjs"], "port": 3000 }
+  ]
+}

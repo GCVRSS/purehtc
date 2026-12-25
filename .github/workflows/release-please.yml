@@ -1,0 +1,24 @@
+name: release-please
+
+# Versão semântica automática (vMAIOR.MENOR.CORREÇÃO) a partir dos
+# Conventional Commits. A cada push na main, abre ou atualiza um PR
+# "chore(main): release X.Y.Z" com o CHANGELOG. Quando esse PR é mergeado,
+# cria a tag vX.Y.Z e o Release no GitHub.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: release
+        with:
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

@@ -1,0 +1,2 @@
+# Hooks de git rodam no sh: precisam de quebra de linha LF mesmo no Windows
+.githooks/** text eol=lf

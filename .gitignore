@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# Banco, telas e resultados de teste desta máquina
+/.local/
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+.DS_Store

@@ -1,0 +1,16 @@
+{
+  "name": "pure-training-club",
+  "private": true,
+  "packageManager": "pnpm@12.4.1",
+  "scripts": {
+    "preparar": "node scripts/preparar.mjs",
+    "dev": "node scripts/dev.mjs",
+    "apresentar": "node scripts/dev.mjs --apresentar",
+    "db:start": "node scripts/db.mjs start",
+    "db:stop": "node scripts/db.mjs stop",
+    "types": "node scripts/types.mjs",
+    "test:api": "node scripts/api.mjs pytest -q",
+    "lint": "pnpm --filter web lint && node scripts/api.mjs ruff check .",
+    "test:web": "pnpm --filter web build && pnpm --filter web exec playwright test"
+  }
+}

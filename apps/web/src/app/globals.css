@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+@theme {
+  --color-carvao: #0b0b09;
+  --color-borracha: #171714;
+  --color-linha: #33332c;
+  --color-giz: #f4f4ea;
+  --color-poeira: #a5a598;
+  --color-neon: #f5f000;
+  --color-alerta: #ff7a59;
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
+  --ease-corte: cubic-bezier(0.76, 0, 0.18, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-carvao);
+    color: var(--color-giz);
+    color-scheme: dark;
+  }
+  ::selection {
+    background: var(--color-neon);
+    color: var(--color-carvao);
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Título da marca: itálico, pesado e condensado, como o logo. */
+@utility titulo {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.9;
+  text-wrap: balance;
+}
+
+@utility cronometro {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.85;
+}
+
+/* Corte inclinado: o mesmo ângulo das letras do logo. */
+@utility corte {
+  clip-path: polygon(0.7rem 0, 100% 0, calc(100% - 0.7rem) 100%, 0 100%);
+}
+
+@utility botao {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 1.75rem;
+  background: var(--color-neon);
+  color: var(--color-carvao);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-style: italic;
+  font-weight: 800;
+  clip-path: polygon(0.7rem 0, 100% 0, calc(100% - 0.7rem) 100%, 0 100%);
+  transition: background-color 0.2s;
+  &:hover {
+    background: var(--color-giz);
+  }
+  &:focus-visible {
+    outline: 3px solid var(--color-carvao);
+    outline-offset: -6px;
+  }
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+@utility botao-claro {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-linha);
+  font-weight: 600;
+  transition: border-color 0.2s;
+  &:hover {
+    border-color: var(--color-giz);
+  }
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+@utility campo {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--color-borracha);
+  border: 1px solid #6d6d61;
+  color: var(--color-giz);
+  &:focus {
+    border-color: var(--color-neon);
+    outline: 1px solid var(--color-neon);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--color-alerta);
+  }
+}
+
+/* Abertura: só CSS, para nunca prender o conteúdo se o JavaScript falhar. */
+.abertura {
+  animation: abrir 0.7s var(--ease-corte) 1.15s forwards;
+}
+.abertura-visto .abertura {
+  display: none;
+}
+@keyframes abrir {
+  from {
+    clip-path: polygon(0 0, 125% 0, 100% 100%, -25% 100%);
+  }
+  to {
+    clip-path: polygon(125% 0, 125% 0, 100% 100%, 100% 100%);
+    visibility: hidden;
+  }
+}
+
+/* Tempo de cada estação quando a prova passa sozinha. */
+.contagem {
+  animation: contar 3.6s linear;
+}
+@keyframes contar {
+  from {
+    transform: scaleX(0);
+  }
+}
+.texto-entra {
+  animation: entrar 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes entrar {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abertura {
+    display: none;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
